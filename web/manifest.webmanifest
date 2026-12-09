@@ -1,0 +1,11 @@
+{
+  "name": "Minimotors",
+  "short_name": "Minimotors",
+  "description": "Top-down miniature car racing for up to four players.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#140a26",
+  "theme_color": "#140a26",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

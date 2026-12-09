@@ -1,0 +1,30 @@
+{
+  "id": "minimotors",
+  "title": "Minimotors",
+  "tagline": "Tiny cars. Big drifts.",
+  "description": "Top-down miniature car racing. Drift through twelve circuits (meadows, dunes, a rainy harbour, ice, a neon figure-eight with a flyover, a lava ring, the moon and more) against computer drivers that follow the racing line, or up to four friends on one keyboard or with gamepads. Quick races, cups and time trials, per-track music and six difficulties from Super Easy to Insane.",
+  "genre": "Racing",
+  "color": "#ffd23f",
+  "cover": "minimotors.jpg",
+  "players": "1-4",
+  "tags": ["gamepad", "4 players", "6 difficulties", "12 tracks"],
+  "command": "minimotors",
+  "args": ["-listen", "{address}", "-port", "{port}", "-data-dir", "{data}", "-trusted-proxies", "127.0.0.1/32,::1/128"],
+  "healthPath": "/healthz",
+  "nativeGamepad": true,
+  "highScores": {
+    "paths": ["/api/scores?difficulty=all"],
+    "list": "scores", "name": "name", "score": "score", "date": "date", "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    { "keys": "↑ ↓ / triggers", "action": "Gas, brake" },
+    { "keys": "← → / stick", "action": "Steer" },
+    { "keys": "R-Shift, Space / X, RB", "action": "Drift (handbrake)" },
+    { "keys": "/ , Enter / Y, LB", "action": "Nitro" },
+    { "keys": "Esc, P / Start", "action": "Pause" },
+    { "keys": "WASD, TFGH, IJKL", "action": "Players 2, 3 and 4" }
+  ],
+  "keys": { "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "a": "Enter", "b": "Space", "start": "KeyP", "select": "Escape" },
+  "source": { "repo": "https://github.com/rom/minimotors", "build": "make build", "install": ["bin/minimotors:minimotors"] }
+}

@@ -1,0 +1,8 @@
+/usr/local/bin/minimotors		--	gen_context(system_u:object_r:minimotors_exec_t,s0)
+/usr/bin/minimotors			--	gen_context(system_u:object_r:minimotors_exec_t,s0)
+
+/etc/minimotors(/.*)?			gen_context(system_u:object_r:minimotors_etc_t,s0)
+/etc/minimotors/tls(/.*)?			gen_context(system_u:object_r:minimotors_cert_t,s0)
+
+/var/lib/minimotors(/.*)?			gen_context(system_u:object_r:minimotors_var_lib_t,s0)
+/var/lib/minimotors-acme(/.*)?		gen_context(system_u:object_r:minimotors_acme_t,s0)

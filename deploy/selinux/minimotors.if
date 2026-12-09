@@ -1,0 +1,51 @@
+## <summary>Minimotors browser game server.</summary>
+
+########################################
+## <summary>
+##	Execute minimotors in the minimotors domain.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed to transition.</summary>
+## </param>
+#
+interface(`minimotors_domtrans',`
+	gen_require(`
+		type minimotors_t, minimotors_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, minimotors_exec_t, minimotors_t)
+')
+
+########################################
+## <summary>
+##	Write ACME http-01 challenges for minimotors (e.g. certbot).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`minimotors_manage_acme',`
+	gen_require(`
+		type minimotors_acme_t;
+	')
+
+	manage_files_pattern($1, minimotors_acme_t, minimotors_acme_t)
+	manage_dirs_pattern($1, minimotors_acme_t, minimotors_acme_t)
+')
+
+########################################
+## <summary>
+##	Read and replace the minimotors TLS certificate (renewal hooks).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`minimotors_manage_certs',`
+	gen_require(`
+		type minimotors_cert_t;
+	')
+
+	manage_files_pattern($1, minimotors_cert_t, minimotors_cert_t)
+')

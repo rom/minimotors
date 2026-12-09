@@ -1,0 +1,52 @@
+{
+  "listen": "",
+  "port": 8443,
+  "dataDir": "/var/lib/minimotors",
+  "logLevel": "info",
+  "logFormat": "text",
+  "accessLog": false,
+  "trustedProxies": [],
+  "frameAncestors": [],
+
+  "tls": {
+    "certFile": "/etc/minimotors/tls/fullchain.pem",
+    "keyFile": "/etc/minimotors/tls/privkey.pem",
+    "redirectPort": 8080,
+    "publicPort": 0,
+    "acmeWebroot": "/var/lib/minimotors-acme",
+    "hsts": true,
+    "reloadInterval": "5m"
+  },
+
+  "hardening": {
+    "user": "minimotors",
+    "noNewPrivs": true,
+    "dropCapabilities": true,
+    "landlock": true,
+    "seccomp": true,
+    "strict": false
+  },
+
+  "scores": {
+    "perTable": 10,
+    "minRound": "3s",
+    "maxRound": "6h",
+    "pointsPerSecond": 1500
+  },
+
+  "rateLimit": {
+    "perMinute": 30,
+    "burst": 10
+  },
+
+  "game": {
+    "title": "Minimotors",
+    "defaultDifficulty": "normal",
+    "defaultTheme": "auto",
+    "unlockAll": false,
+    "laps": 3,
+    "cars": 6,
+    "music": true,
+    "sounds": true
+  }
+}
