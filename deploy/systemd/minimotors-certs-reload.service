@@ -1,0 +1,7 @@
+[Unit]
+Description=Reload the Minimotors TLS certificate
+After=minimotors.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload --no-block minimotors.service

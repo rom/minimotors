@@ -1,0 +1,6 @@
+{
+  "port": 8080,
+  "dataDir": "/var/lib/minimotors",
+  "hardening": { "user": "minimotors" },
+  "game": { "defaultDifficulty": "normal" }
+}
