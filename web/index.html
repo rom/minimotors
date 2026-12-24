@@ -12,6 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preload" href="/fonts/orbitron-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/flags.css">
   <script type="module" src="/js/main.js"></script>
 </head>
 <body>
@@ -25,8 +26,8 @@
     </div>
 
     <section id="menu" class="screen" aria-label="Main menu">
-      <div class="logo" aria-label="Minimotors">
-        <h1 id="logo-title"><span class="l1">MINI</span><span class="l2">MOTORS</span></h1>
+      <div class="logo">
+        <h1 id="logo-title" aria-label="Minimotors" translate="no"><span class="l1">MINI</span><span class="l2">MOTORS</span></h1>
         <p class="tagline">Tiny cars. Big drifts.</p>
       </div>
       <div class="diff-picker" id="diff-picker" role="radiogroup" aria-label="Difficulty"></div>
@@ -130,6 +131,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
     <div id="fps" class="fps hidden"></div>
   </div>
-  <noscript><p class="noscript">Minimotors needs JavaScript.</p></noscript>
+  <noscript><p class="noscript">Minimotors needs JavaScript. · <span lang="sv">Minimotors kräver JavaScript.</span></p></noscript>
 </body>
 </html>

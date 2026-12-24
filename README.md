@@ -42,6 +42,8 @@ keyboard.
 * **Settings**: every key for every player, gamepad per player, names,
   colours and car styles, menu themes, lighting, camera, quality, effects,
   volumes.
+* **English and Swedish**: follows the browser, or pick a flag in the top
+  right corner
 * **One static Go binary** with the client embedded. Configure it with
   flags, environment variables or a JSON file; any port, HTTP or HTTPS,
   certificate hot reload, HTTP→HTTPS redirect with ACME support.

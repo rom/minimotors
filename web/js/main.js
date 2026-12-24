@@ -16,6 +16,8 @@ import { carSprite, CAR_STYLES, shade } from './sprites.js';
 import { audio } from './audio.js';
 import { music } from './music.js';
 import { api } from './api.js';
+import { N_, liveText, locale, onLang, pickLang, setLang, t as tr } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -33,6 +35,12 @@ const THEMES = {
   mono: { page1: '#0d0d10', page2: '#2b2b33', page3: '#9a9aa8', accent: '#f0f0f0', accent2: '#c0c0c8' },
   contrast: { page1: '#000000', page2: '#000000', page3: '#ffffff', accent: '#ffff00', accent2: '#00ffff', glass: 'rgba(0,0,0,0.92)' },
 };
+
+const THEME_NAMES = {
+  racing: N_('Racing'), ocean: N_('Ocean'), sunset: N_('Sunset'), neon: N_('Neon'), forest: N_('Forest'), candy: N_('Candy'), mono: N_('Mono'), contrast: N_('Contrast'),
+};
+const MODE_NAMES = { race: N_('Race'), championship: N_('Cup'), timetrial: N_('Time trial') };
+const { shownName, storedName } = S;
 
 // --- state ----------------------------------------------------------------------
 
@@ -132,6 +140,7 @@ function show(id, push = true) {
   for (const s of $$('.screen')) s.classList.toggle('active', s.id === id);
   document.body.classList.toggle('in-menu', MENU_SCREENS.has(id));
   $('#race-bar').classList.toggle('hidden', id !== 'race');
+  showFlags(id !== 'race');
   updateTouch();
   if (id !== 'race') input.release();
   const scr = $('#' + id);
@@ -162,16 +171,16 @@ function renderMenu() {
   const dp = $('#diff-picker');
   dp.textContent = '';
   for (const d of DIFFICULTIES) {
-    const c = setC(el('button', 'chip', d.name), d.color);
+    const c = setC(el('button', 'chip', tr(d.name)), d.color);
     c.type = 'button';
     c.setAttribute('role', 'radio');
     c.setAttribute('aria-checked', String(d.id === s.difficulty));
     c.addEventListener('click', () => { audio.play('select'); S.set({ difficulty: d.id }); renderMenu(); c.focus(); });
     dp.append(c);
   }
-  $('#diff-blurb').textContent = diff().blurb + (diff().mult !== 1 ? `  Scores ×${diff().mult}.` : '');
+  $('#diff-blurb').textContent = tr(diff().blurb) + (diff().mult !== 1 ? '  ' + tr('Scores ×{n}.', { n: diff().mult.toLocaleString(locale()) }) : '');
   $('#menu-version').textContent = server.version ? 'v' + server.version : '';
-  if (state.touch) $('#menu-hint').textContent = 'Touch controls · tilt your phone sideways for the best view';
+  if (state.touch) $('#menu-hint').textContent = tr('Touch controls · tilt your phone sideways for the best view');
 }
 
 // --- setup ------------------------------------------------------------------------------
@@ -231,11 +240,11 @@ function openSetup(mode) {
 
 function renderSetup() {
   const s = cfg(), mode = state.mode;
-  $('#setup-title').textContent = mode === 'championship' ? 'Championship' : mode === 'timetrial' ? 'Time Trial' : 'Quick Race';
+  $('#setup-title').textContent = mode === 'championship' ? tr('Championship') : mode === 'timetrial' ? tr('Time Trial') : tr('Quick Race');
   // humans
   const hs = $('#humans-seg'); hs.textContent = '';
   for (let n = 1; n <= 4; n++) {
-    const c = el('button', 'chip', `${n}P`); c.title = n === 1 ? '1 player' : `${n} players`;
+    const c = el('button', 'chip', `${n}P`); c.title = n === 1 ? tr('1 player') : tr('{n} players', { n });
     c.type = 'button'; c.setAttribute('role', 'radio'); c.setAttribute('aria-checked', String(s.humans === n));
     c.addEventListener('click', () => { audio.play('select'); S.set({ humans: n, cars: Math.max(s.cars, n) }); renderSetup(); });
     hs.append(c);
@@ -246,7 +255,7 @@ function renderSetup() {
     const P = s.players[p];
     const row = setC(el('div', 'player-row'), P.color);
     const sw = setC(el('button', 'swatch'), P.color);
-    sw.type = 'button'; sw.title = 'Change colour';
+    sw.type = 'button'; sw.title = tr('Change colour');
     sw.addEventListener('click', () => {
       const i = S.PALETTE.indexOf(P.color);
       const used = s.players.slice(0, s.humans).map((x) => x.color);
@@ -254,10 +263,10 @@ function renderSetup() {
       for (let k = 1; k <= S.PALETTE.length; k++) { j = (i + k) % S.PALETTE.length; if (!used.includes(S.PALETTE[j])) break; }
       P.color = S.PALETTE[j]; S.save(); audio.play('select'); renderSetup();
     });
-    const inp = el('input'); inp.value = P.name; inp.maxLength = 16; inp.setAttribute('aria-label', `Player ${p + 1} name`);
-    inp.addEventListener('change', () => { const v = inp.value.trim(); if (NAME_RE.test(v)) { P.name = v; S.save(); } else inp.value = P.name; });
+    const inp = el('input'); inp.value = shownName(P.name); inp.maxLength = 16; inp.setAttribute('aria-label', tr('Name of player {n}', { n: p + 1 }));
+    inp.addEventListener('change', () => { const v = inp.value.trim(); if (NAME_RE.test(v)) { P.name = storedName(v); S.save(); } else inp.value = shownName(P.name); });
     const k = s.keys[p];
-    const keys = el('span', 'keys', state.touch && p === 0 ? 'touch' : [k.up[0], k.left[0], k.down[0], k.right[0]].map(S.keyLabel).join(' '));
+    const keys = el('span', 'keys', state.touch && p === 0 ? tr('touch') : [k.up[0], k.left[0], k.down[0], k.right[0]].map(S.keyLabel).join(' '));
     row.append(sw, inp, keys);
     pl.append(row);
   }
@@ -269,7 +278,7 @@ function renderSetup() {
   const cars = $('#opt-cars'), laps = $('#opt-laps'), od = $('#opt-diff');
   fill(cars, [2, 3, 4, 5, 6, 7, 8].filter((n) => n >= s.humans).map((n) => [n, n]), Math.max(s.cars, s.humans));
   fill(laps, [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n]), s.laps);
-  fill(od, DIFFICULTIES.map((d) => [d.id, d.name]), s.difficulty);
+  fill(od, DIFFICULTIES.map((d) => [d.id, tr(d.name)]), s.difficulty);
   cars.disabled = mode === 'timetrial';
   cars.onchange = () => S.set({ cars: +cars.value });
   laps.onchange = () => S.set({ laps: +laps.value });
@@ -277,17 +286,17 @@ function renderSetup() {
   // tracks or cups
   const grid = $('#track-grid'); grid.textContent = '';
   if (mode === 'championship') {
-    $('#pick-title').textContent = 'Cup';
+    $('#pick-title').textContent = tr('Cup');
     CUPS.forEach((cup, ci) => {
       const open = server.unlockAll || cup.tracks.every((i) => isUnlocked(i));
       const card = setC(el('button', 'track-card cup-card' + (open ? '' : ' locked') + (ci === state.cup ? ' sel' : '')), cup.color);
       card.type = 'button';
-      card.append(el('span', 'cup-name', cup.name));
-      card.append(el('span', 'cup-tracks', cup.tracks.map((i) => TRACKS[i].name).join(' · ')));
+      card.append(el('span', 'cup-name', tr(cup.name)));
+      card.append(el('span', 'cup-tracks', cup.tracks.map((i) => tr(TRACKS[i].name)).join(' · ')));
       const won = S.cupWon(s.difficulty, cup.id);
       if (won) card.append(el('span', 'cup-medal', ['', '🥇', '🥈', '🥉'][won] || '🏁'));
       card.addEventListener('click', () => {
-        if (!open) { toast('Finish on the podium of the previous cup to open this one.'); return; }
+        if (!open) { toast(tr('Finish on the podium of the previous cup to open this one.')); return; }
         audio.play('select'); state.cup = ci; S.set({ lastCup: ci }); renderSetup();
       });
       card.addEventListener('dblclick', () => open && startFromSetup());
@@ -295,21 +304,21 @@ function renderSetup() {
     });
     const cup = CUPS[state.cup];
     let bl = $('#setup .blurb'); if (!bl) { bl = el('p', 'blurb'); grid.after(bl); }
-    bl.textContent = `${cup.tracks.length} races. Points: 10, 8, 6, 5, 4, 3, 2, 1. Finish on the podium to open the next cup.`;
+    bl.textContent = tr('{n} races. Points: 10, 8, 6, 5, 4, 3, 2, 1. Finish on the podium to open the next cup.', { n: cup.tracks.length });
   } else {
-    $('#pick-title').textContent = 'Track';
+    $('#pick-title').textContent = tr('Track');
     TRACKS.forEach((t, i) => {
       const open = isUnlocked(i);
       const card = el('button', 'track-card' + (open ? '' : ' locked') + (i === state.trackIndex ? ' sel' : ''));
       card.type = 'button';
-      card.setAttribute('aria-label', open ? t.name : `${t.name} (locked)`);
+      card.setAttribute('aria-label', open ? tr(t.name) : tr('{track} (locked)', { track: tr(t.name) }));
       card.append(cloneCanvas(trackThumb(i)));
       card.append(el('span', 'tc-num', String(i + 1)));
-      card.append(el('span', 'tc-name', t.name));
+      card.append(el('span', 'tc-name', tr(t.name)));
       const bl = S.bestLap(t.id);
       if (bl) card.append(el('span', 'tc-best', '⏱ ' + fmtTime(bl)));
       card.addEventListener('click', () => {
-        if (!open) { toast('Win the race on the track before this one (or a cup) to open it.'); return; }
+        if (!open) { toast(tr('Win the race on the track before this one (or a cup) to open it.')); return; }
         audio.play('select'); state.trackIndex = i; S.set({ lastTrack: i }); renderSetup();
         $$('#track-grid .track-card')[i].focus({ preventScroll: true });
       });
@@ -318,7 +327,7 @@ function renderSetup() {
     });
     let bl = $('#setup .blurb'); if (!bl) { bl = el('p', 'blurb'); grid.after(bl); }
     const t = TRACKS[state.trackIndex];
-    bl.textContent = t.blurb + (mode === 'timetrial' ? '  Alone on the track: beat the clock.' : '');
+    bl.textContent = tr(t.blurb) + (mode === 'timetrial' ? '  ' + tr('Alone on the track: beat the clock.') : '');
     // the demo behind the menu shows the selected track
     if (state.demo && (!state.race || state.race.track.id !== t.id)) startDemo(state.trackIndex);
   }
@@ -410,9 +419,13 @@ function restart() {
 function pause() {
   if (state.screen !== 'race' || !state.race || state.race.state === 'finished') return;
   audio.stopEngines();
-  $('#pause-sub').textContent = `${state.race.track.name} · ${diff().name}`;
+  renderPause();
   show('pause', false);
   state.stack = ['race'];
+}
+
+function renderPause() {
+  if (state.race && !state.demo) $('#pause-sub').textContent = `${tr(state.race.track.name)} · ${tr(diff().name)}`;
 }
 
 function resume() {
@@ -478,7 +491,7 @@ function catchUp(race, dt) {
     if (lap !== c.lap) { c.lap = lap; c.lapStart = race.time; }
     c.started = true;
     c.progress = c.dist;
-    fx.text(c.x, c.y - 30, 'CATCH UP!', c.color, 18);
+    fx.text(c.x, c.y - 30, tr('CATCH UP!'), c.color, 18);
     audio.play('respawn');
   }
 }
@@ -515,8 +528,8 @@ function handleEvents(race) {
         if (demo || !c.human) break;
         const last = c.lap === race.laps - 1;
         if (c.lap < race.laps) {
-          if (e.record && c.lap > 0) { hud.message('LAP RECORD!', '#9be7ff', 1.6, 0.8); audio.play('bestlap'); }
-          else if (last) { hud.message('FINAL LAP', '#ffd23f', 1.8, 0.9); audio.play('finallap'); }
+          if (e.record && c.lap > 0) { hud.message(tr('LAP RECORD!'), '#9be7ff', 1.6, 0.8); audio.play('bestlap'); }
+          else if (last) { hud.message(tr('FINAL LAP'), '#ffd23f', 1.8, 0.9); audio.play('finallap'); }
           else audio.play('lap');
           fx.text(c.x, c.y - 34, fmtTime(e.time), e.best ? '#9be7ff' : '#fff', 16);
         }
@@ -525,8 +538,8 @@ function handleEvents(race) {
       }
       case 'finish':
         if (human) {
-          const msg = race.mode === 'timetrial' ? 'FINISH!' : e.place === 1 ? 'YOU WIN!' : ordinal(e.place) + '!';
-          hud.message(race.humans.length > 1 ? `${c.name}: ${msg}` : msg, e.place <= 3 ? '#ffd23f' : '#fff', 2.6, race.humans.length > 1 ? 0.7 : 1.2);
+          const msg = race.mode === 'timetrial' ? tr('FINISH!') : e.place === 1 ? tr('YOU WIN!') : ordinal(e.place) + '!';
+          hud.message(race.humans.length > 1 ? `${shownName(c.name)}: ${msg}` : msg, e.place <= 3 ? '#ffd23f' : '#fff', 2.6, race.humans.length > 1 ? 0.7 : 1.2);
           audio.play(e.place === 1 || race.mode === 'timetrial' ? 'win' : e.place <= 3 ? 'finish' : 'lose');
           burst(c.x, c.y, 60, { speed: 260, color: ['#ffd23f', '#ff4f6d', '#2ef2ff', '#7ee06a', '#fff'], kind: 'confetti', life: 1.6, size: 4, drag: 1.5, z: 10, vz: 260, g: 420, keep: 30 });
         }
@@ -568,7 +581,7 @@ function handleEvents(race) {
           burst(c.x, c.y, 24, { speed: 90, color: '#ff8a3d', kind: 'flame', life: 0.9, size: 9, vz: 80, g: -30, add: true, keep: 10 });
           burst(c.x, c.y, 10, { speed: 40, color: 'rgba(60,50,50,0.6)', size: 10, grow: 30, life: 1.4 });
         } else audio.play('fall', { vol: soundFor(c) });
-        if (human) hud.message(race.humans.length > 1 ? `${c.name}: OOPS!` : 'OOPS!', '#ff8a8a', 1.2, 0.7);
+        if (human) hud.message(race.humans.length > 1 ? `${shownName(c.name)}: ${tr('OOPS!')}` : tr('OOPS!'), '#ff8a8a', 1.2, 0.7);
         break;
       }
       case 'boost':
@@ -576,7 +589,7 @@ function handleEvents(race) {
         break;
       case 'feature': {
         const f = e.f;
-        if (f.type === 'oil' && c.speed > 120) { audio.play('oil', { vol: soundFor(c) }); if (human) fx.text(c.x, c.y - 30, 'OIL!', '#c8a0ff', 16); }
+        if (f.type === 'oil' && c.speed > 120) { audio.play('oil', { vol: soundFor(c) }); if (human) fx.text(c.x, c.y - 30, tr('OIL!'), '#c8a0ff', 16); }
         else if (f.type === 'puddle' && c.speed > 80) {
           audio.play('puddle', { vol: soundFor(c) });
           burst(c.x, c.y, 16, { speed: 140, vx: c.vx * 0.3, vy: c.vy * 0.3, color: ['#d8f4ff', '#a8d8ff'], kind: 'drop', life: 0.5, size: 3, z: 2, vz: 160, g: 600 });
@@ -586,7 +599,7 @@ function handleEvents(race) {
       case 'driftEnd':
         if (human && e.t > 1) {
           const pts = Math.round(e.t * 10) * 10;
-          fx.text(c.x, c.y - 30, `DRIFT ${e.t.toFixed(1)}s`, '#ffd23f', 14 + Math.min(8, e.t * 2));
+          fx.text(c.x, c.y - 30, tr('DRIFT {n}s', { n: e.t.toFixed(1) }), '#ffd23f', 14 + Math.min(8, e.t * 2));
           if (e.t > 1.6) audio.play('drift', { vol: 0.7 });
           void pts;
         }
@@ -716,7 +729,7 @@ function frame(now) {
   if (!state.demo && (state.screen === 'race' || state.screen === 'pause')) {
     const g = renderer.g;
     g.setTransform(renderer.dpr, 0, 0, renderer.dpr, 0, 0);
-    hud.draw(g, race, renderer, renderer.w, renderer.h, { minimap: s.minimap, touch: state.touch && state.screen === 'race', safeTop: state.safeTop, safeBottom: 0 });
+    hud.draw(g, race, renderer, renderer.w, renderer.h, { minimap: s.minimap, touch: state.touch && state.screen === 'race', safeTop: state.safeTop, safeBottom: 0, flags: state.screen !== 'race' });
   }
   if (!state.demo && running) engines(race); else if (audio.engines.size) audio.stopEngines();
   // frame timing: fps counter and automatic quality
@@ -822,8 +835,8 @@ function showResults() {
   // unlocks
   const humansRes = res.filter((r) => r.car.human);
   const bestPlace = Math.min(...humansRes.map((r) => r.place));
-  let unlockedMsg = '';
-  if (!server.unlockAll && race.mode === 'race' && bestPlace === 1 && i + 1 < TRACKS.length && S.unlock(d, i + 2)) unlockedMsg = `New track unlocked: ${TRACKS[i + 1].name}!`;
+  let unlockedMsg = () => '';
+  if (!server.unlockAll && race.mode === 'race' && bestPlace === 1 && i + 1 < TRACKS.length && S.unlock(d, i + 2)) unlockedMsg = () => tr('New track unlocked: {track}!', { track: tr(TRACKS[i + 1].name) });
   let standings = null;
   if (champ) {
     standings = [...champ.points.values()].sort((a, b) => b.pts - a.pts || b.score - a.score);
@@ -832,65 +845,81 @@ function showResults() {
       if (hp <= 3) {
         S.recordCup(d, cup.id, hp);
         const last = Math.max(...cup.tracks);
-        if (!server.unlockAll && last + 1 < TRACKS.length && S.unlock(d, last + 5)) unlockedMsg = `${CUPS[Math.min(2, champ.cup + 1)].name} unlocked!`;
+        if (!server.unlockAll && last + 1 < TRACKS.length && S.unlock(d, last + 5)) unlockedMsg = () => tr('{cup} unlocked!', { cup: tr(CUPS[Math.min(2, champ.cup + 1)].name) });
       }
     }
   }
-  // title
-  const title = champ ? (champOver ? `${cup.name}: final standings` : `${cup.name}: race ${champ.idx} of ${cup.tracks.length}`)
-    : race.mode === 'timetrial' ? 'Time trial' : bestPlace === 1 ? 'Victory!' : bestPlace <= 3 ? 'Podium!' : 'Race over';
-  $('#results-title').textContent = title;
-  $('#results-sub').textContent = `${race.track.name} · ${difficulty(d).name} · ${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}` + (unlockedMsg ? ` · ${unlockedMsg}` : '');
-  // podium
-  const pod = $('#podium'); pod.textContent = '';
-  const top = champ && champOver ? standings.slice(0, 3).map((e) => ({ name: e.name, color: e.color, human: e.human }))
-    : res.slice(0, 3).map((r) => ({ name: r.car.name, color: r.car.color, human: r.car.human, car: r.car }));
-  for (const k of [1, 0, 2]) {
-    const e = top[k]; if (!e) continue;
-    const st = el('div', `step s${k + 1}`);
-    const who = setC(el('span', 'who'), e.color); who.append(setC(el('span', 'dot'), e.color), document.createTextNode(e.name));
-    st.append(who, el('span', 'pl', String(k + 1)));
-    const car = e.car || race.cars.find((c) => c.name === e.name);
-    if (car) {
-      const spr = carSprite(car.color, car.color2, car.style, 2);
-      const cc = document.createElement('canvas'); cc.className = 'car'; cc.width = spr.body.width; cc.height = spr.body.height;
-      cc.getContext('2d').drawImage(spr.body, 0, 0);
-      st.append(cc);
+  // What the screen says, drawn again when the language changes. The score
+  // entry is separate: it holds what the player has typed.
+  const raceNo = champ ? champ.idx : 0;
+  state.renderResults = () => {
+    // title
+    const title = champ ? (champOver ? tr('{cup}: final standings', { cup: tr(cup.name) }) : tr('{cup}: race {n} of {total}', { cup: tr(cup.name), n: raceNo, total: cup.tracks.length }))
+      : race.mode === 'timetrial' ? tr('Time trial') : bestPlace === 1 ? tr('Victory!') : bestPlace <= 3 ? tr('Podium!') : tr('Race over');
+    $('#results-title').textContent = title;
+    $('#results-sub').textContent = [tr(race.track.name), tr(difficulty(d).name), race.laps === 1 ? tr('1 lap') : tr('{n} laps', { n: race.laps }), unlockedMsg()].filter(Boolean).join(' · ');
+    // podium
+    const pod = $('#podium'); pod.textContent = '';
+    const top = champ && champOver ? standings.slice(0, 3).map((e) => ({ name: e.name, color: e.color, human: e.human }))
+      : res.slice(0, 3).map((r) => ({ name: r.car.name, color: r.car.color, human: r.car.human, car: r.car }));
+    for (const k of [1, 0, 2]) {
+      const e = top[k]; if (!e) continue;
+      const st = el('div', `step s${k + 1}`);
+      const who = setC(el('span', 'who'), e.color); who.append(setC(el('span', 'dot'), e.color), document.createTextNode(shownName(e.name)));
+      st.append(who, el('span', 'pl', String(k + 1)));
+      const car = e.car || race.cars.find((c) => c.name === e.name);
+      if (car) {
+        const spr = carSprite(car.color, car.color2, car.style, 2);
+        const cc = document.createElement('canvas'); cc.className = 'car'; cc.width = spr.body.width; cc.height = spr.body.height;
+        cc.getContext('2d').drawImage(spr.body, 0, 0);
+        st.append(cc);
+      }
+      pod.append(st);
     }
-    pod.append(st);
-  }
-  // table
-  const tb = $('#results-table'); tb.textContent = '';
-  const head = el('tr');
-  const cols = champ ? ['#', 'Driver', 'Time', 'Best lap', 'Pts', 'Total'] : race.mode === 'timetrial' ? ['#', 'Driver', 'Time', 'Best lap', 'Drift', 'Score'] : ['#', 'Driver', 'Time', 'Best lap', 'Drift', 'Score'];
-  for (const c of cols) { const th = el('th', /Pts|Total|Score|Drift/.test(c) ? 'num' : '', c); head.append(th); }
-  tb.append(head);
-  const winTime = res[0]?.time || 0;
-  for (const r of res) {
-    const tr = el('tr', (r.car.human ? 'me ' : '') + (['gold', 'silver', 'bronze'][r.place - 1] || ''));
-    tr.append(el('td', '', String(r.place)));
-    const nm = el('td'); nm.append(setC(el('span', 'dot'), r.car.color), document.createTextNode(r.car.name)); tr.append(nm);
-    tr.append(el('td', '', r.dnf && r.car.human ? 'DNF' : r.place === 1 || race.mode === 'timetrial' ? fmtTime(r.time) : (r.dnf ? '≈+' : '+') + (r.time - winTime).toFixed(2)));
-    tr.append(el('td', '', fmtTime(r.best) + (r.lapBonus ? ' ★' : '')));
+    // table
+    const tb = $('#results-table'); tb.textContent = '';
+    const head = el('tr');
+    const cols = ['#', N_('Driver'), N_('Time'), N_('Best lap'), ...(champ ? [N_('Pts'), N_('Total')] : [N_('Drift'), N_('Score')])];
+    for (const c of cols) { const th = el('th', /Pts|Total|Score|Drift/.test(c) ? 'num' : '', tr(c)); head.append(th); }
+    tb.append(head);
+    const winTime = res[0]?.time || 0;
+    for (const r of res) {
+      const line = el('tr', (r.car.human ? 'me ' : '') + (['gold', 'silver', 'bronze'][r.place - 1] || ''));
+      line.append(el('td', '', String(r.place)));
+      const nm = el('td'); nm.append(setC(el('span', 'dot'), r.car.color), document.createTextNode(shownName(r.car.name))); line.append(nm);
+      line.append(el('td', '', r.dnf && r.car.human ? tr('DNF') : r.place === 1 || race.mode === 'timetrial' ? fmtTime(r.time) : (r.dnf ? '≈+' : '+') + (r.time - winTime).toFixed(2)));
+      line.append(el('td', '', fmtTime(r.best) + (r.lapBonus ? ' ★' : '')));
+      if (champ) {
+        line.append(el('td', 'num', '+' + r.champ));
+        line.append(el('td', 'num', String(champ.points.get(r.car.name)?.pts ?? 0)));
+      } else {
+        line.append(el('td', 'num', String(r.drift)));
+        line.append(el('td', 'num', r.car.human ? String(r.score) : '—'));
+      }
+      tb.append(line);
+    }
     if (champ) {
-      tr.append(el('td', 'num', '+' + r.champ));
-      tr.append(el('td', 'num', String(champ.points.get(r.car.name)?.pts ?? 0)));
-    } else {
-      tr.append(el('td', 'num', String(r.drift)));
-      tr.append(el('td', 'num', r.car.human ? String(r.score) : '—'));
+      const sep = el('tr'); const td = el('th', '', tr('Championship standings')); td.colSpan = cols.length; sep.append(td); tb.append(sep);
+      standings.forEach((e, k) => {
+        const line = el('tr', (e.human ? 'me ' : '') + (['gold', 'silver', 'bronze'][k] || ''));
+        line.append(el('td', '', String(k + 1)));
+        const nm = el('td'); nm.append(setC(el('span', 'dot'), e.color), document.createTextNode(shownName(e.name))); line.append(nm);
+        line.append(el('td', '', ''), el('td', '', fmtTime(e.best)), el('td', 'num', ''), el('td', 'num', String(e.pts)));
+        tb.append(line);
+      });
     }
-    tb.append(tr);
-  }
-  if (champ) {
-    const sep = el('tr'); const td = el('th', '', 'Championship standings'); td.colSpan = cols.length; sep.append(td); tb.append(sep);
-    standings.forEach((e, k) => {
-      const tr = el('tr', (e.human ? 'me ' : '') + (['gold', 'silver', 'bronze'][k] || ''));
-      tr.append(el('td', '', String(k + 1)));
-      const nm = el('td'); nm.append(setC(el('span', 'dot'), e.color), document.createTextNode(e.name)); tr.append(nm);
-      tr.append(el('td', '', ''), el('td', '', fmtTime(e.best)), el('td', 'num', ''), el('td', 'num', String(e.pts)));
-      tb.append(tr);
-    });
-  }
+    // buttons
+    const foot = $('#results-foot'); foot.textContent = '';
+    if (champ && !champOver) {
+      foot.append(btn(tr('Quit cup'), '', () => quitToMenu()));
+      foot.append(btn(tr('Next race: {track} ▶', { track: tr(TRACKS[cup.tracks[champ.idx]].name) }), 'primary big', () => startRace(cup.tracks[champ.idx], 'championship', champ)));
+    } else {
+      foot.append(btn(tr('Menu'), '', () => quitToMenu()));
+      foot.append(btn(tr('Change track'), '', () => { const m = race.mode === 'championship' ? 'championship' : race.mode; state.champ = null; startDemo(champ ? undefined : i); state.stack = ['menu']; openSetup(m); }));
+      foot.append(btn(champ ? tr('Race the cup again ↻') : tr('Race again ↻'), 'primary big', () => (champ ? startChampionship(champ.cup) : startRace(i, race.mode))));
+    }
+  };
+  state.renderResults();
   // score entry (end of a race, or end of a championship)
   const entry = $('#entry'); entry.textContent = '';
   if (!champ || champOver) {
@@ -906,16 +935,6 @@ function showResults() {
     });
     if (champ) subs.forEach((sb) => { sb.drift = Math.min(sb.score, Math.round(res.find((r) => r.car === sb.car)?.drift || 0)); });
     scoreEntry(entry, subs);
-  }
-  // buttons
-  const foot = $('#results-foot'); foot.textContent = '';
-  if (champ && !champOver) {
-    foot.append(btn('Quit cup', '', () => quitToMenu()));
-    foot.append(btn(`Next race: ${TRACKS[cup.tracks[champ.idx]].name} ▶`, 'primary big', () => startRace(cup.tracks[champ.idx], 'championship', champ)));
-  } else {
-    foot.append(btn('Menu', '', () => quitToMenu()));
-    foot.append(btn('Change track', '', () => { const m = race.mode === 'championship' ? 'championship' : race.mode; state.champ = null; startDemo(champ ? undefined : i); state.stack = ['menu']; openSetup(m); }));
-    foot.append(btn(champ ? 'Race the cup again ↻' : 'Race again ↻', 'primary big', () => (champ ? startChampionship(champ.cup) : startRace(i, race.mode))));
   }
   music.play('results', 5);
   state.stack = [];
@@ -934,7 +953,7 @@ async function scoreEntry(area, subs) {
     const payload = (name) => ({ name, score: sb.score, level: Math.min(12, sb.level), difficulty: d, mode: sb.mode, position: sb.position, races: sb.races,
       drift: Math.min(sb.drift, sb.score), bestLapMs: Math.round((sb.best || 0) * 1000), token: tok });
     if (!server.online || !tok) {
-      if (!server.online && sb.p === 0) area.append(el('p', 'sub', 'Offline: scores are not saved.'));
+      if (!server.online && sb.p === 0) { const p = el('p', 'sub'); area.append(p); liveText(p, () => tr('Offline: scores are not saved.')); }
       continue;
     }
     if (!qualifies(sb.score)) {
@@ -944,18 +963,21 @@ async function scoreEntry(area, subs) {
       continue;
     }
     const row = setC(el('form', 'entry-row'), sb.car.color);
-    row.append(el('span', 'pts', `${sb.score} pts`));
-    const inp = el('input'); inp.value = sb.car.name; inp.maxLength = 16; inp.setAttribute('aria-label', `Name for ${sb.car.name}`);
-    const ok = el('button', 'btn primary', 'Save score'); ok.type = 'submit';
-    const st = el('span', 'state', 'Top 10!');
-    row.append(inp, ok, st);
+    const pts = el('span', 'pts');
+    const inp = el('input'); inp.value = shownName(sb.car.name); inp.maxLength = 16; inp.setAttribute('aria-label', tr('Name for {name}', { name: inp.value }));
+    const ok = el('button', 'btn primary'); ok.type = 'submit';
+    const st = el('span', 'state');
+    row.append(pts, inp, ok, st);
+    liveText(pts, () => tr('{n} pts', { n: sb.score }));
+    liveText(ok, () => tr('Save score'));
+    liveText(st, () => tr('Top 10!'));
     row.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const name = inp.value.trim().replace(/\s+/g, ' ');
-      if (!NAME_RE.test(name)) { toast('Use 1–16 letters, digits, spaces, . - or _'); inp.focus(); return; }
+      if (!NAME_RE.test(name)) { toast(tr('Use 1–16 letters, digits, spaces, . - or _')); inp.focus(); return; }
       ok.disabled = true; inp.disabled = true;
-      const P = cfg().players[sb.p]; if (P && P.name !== name) { P.name = name; S.save(); }
-      await submit(payload(name), st);
+      const P = cfg().players[sb.p]; if (P && P.name !== storedName(name)) { P.name = storedName(name); S.save(); }
+      await submit(payload(storedName(name)), st);
     });
     area.append(row);
     if (!focused && !state.touch) { focused = true; setTimeout(() => { inp.focus(); inp.select(); }, 120); }
@@ -965,21 +987,27 @@ async function scoreEntry(area, subs) {
 async function submit(sub, stateEl) {
   try {
     const r = await api.submit(sub);
-    if (stateEl) stateEl.textContent = r.rank ? `Saved: #${r.rank} on ${difficulty(sub.difficulty).name}!` : 'Saved.';
+    if (stateEl) liveText(stateEl, () => (r.rank ? tr('Saved: #{rank} on {difficulty}!', { rank: r.rank, difficulty: tr(difficulty(sub.difficulty).name) }) : tr('Saved.')));
     if (stateEl && r.rank) audio.play('bestlap');
   } catch (err) {
-    if (stateEl) stateEl.textContent = 'Could not save: ' + err.message;
+    if (stateEl) liveText(stateEl, () => tr('Could not save: {error}', { error: tr(err.message) }));
   }
 }
 
 // --- top 10 -------------------------------------------------------------------------------------
 
+let scoresTab = '';
+
 async function openScores(d = cfg().difficulty) {
   show('scores');
+  await renderScores(d);
+}
+
+async function renderScores(d) {
   const tabs = $('#score-tabs'); tabs.textContent = '';
   for (const x of DIFFICULTIES) {
-    const t = setC(el('button', 'tab' + (x.id === d ? ' on' : ''), x.name), x.color);
-    t.type = 'button'; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(x.id === d));
+    const t = setC(el('button', 'tab' + (x.id === d ? ' on' : ''), tr(x.name)), x.color);
+    t.type = 'button'; t.dataset.id = x.id; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(x.id === d));
     t.addEventListener('click', () => { audio.play('select'); openScoresTab(x.id); });
     tabs.append(t);
   }
@@ -987,25 +1015,25 @@ async function openScores(d = cfg().difficulty) {
 }
 
 async function openScoresTab(d, first) {
-  for (const t of $$('#score-tabs .tab')) { const on = t.textContent === difficulty(d).name; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); }
+  scoresTab = d;
+  for (const t of $$('#score-tabs .tab')) { const on = t.dataset.id === d; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); }
   const tb = $('#score-table'); tb.textContent = '';
-  if (!server.online) { tb.append(el('caption', 'empty', 'The scores are kept by the server, which cannot be reached.')); return; }
+  if (!server.online) { tb.append(el('caption', 'empty', tr('The scores are kept by the server, which cannot be reached.'))); return; }
   let list = [];
-  try { list = (await api.scores(d)).scores || []; } catch (err) { tb.append(el('caption', 'empty', 'Could not load the scores: ' + err.message)); return; }
-  if (!list.length) { tb.append(el('caption', 'empty', `No scores on ${difficulty(d).name} yet. Be the first!`)); return; }
+  try { list = (await api.scores(d)).scores || []; } catch (err) { tb.append(el('caption', 'empty', tr('Could not load the scores: {error}', { error: tr(err.message) }))); return; }
+  if (!list.length) { tb.append(el('caption', 'empty', tr('No scores on {difficulty} yet. Be the first!', { difficulty: tr(difficulty(d).name) }))); return; }
   const head = el('tr');
-  for (const c of ['#', 'Name', 'Score', 'Mode', 'Track', 'Place', 'Best lap', 'Date']) head.append(el('th', c === 'Score' ? 'num' : '', c));
+  for (const c of ['#', N_('Name'), N_('Score'), N_('Mode'), N_('Track'), N_('Place'), N_('Best lap'), N_('Date')]) head.append(el('th', c === 'Score' ? 'num' : '', tr(c)));
   tb.append(head);
-  const modeName = { race: 'Race', championship: 'Cup', timetrial: 'Time trial' };
   list.forEach((e, k) => {
-    const tr = el('tr', ['gold', 'silver', 'bronze'][k] || '');
-    tr.append(el('td', '', String(k + 1)), el('td', '', e.name), el('td', 'num', e.score.toLocaleString()));
-    tr.append(el('td', '', modeName[e.mode] || e.mode || ''));
-    tr.append(el('td', '', e.mode === 'championship' ? `${e.races} races` : TRACKS[e.level - 1]?.name || ''));
-    tr.append(el('td', '', e.position ? ordinal(e.position) : ''));
-    tr.append(el('td', '', e.bestLapMs ? fmtTime(e.bestLapMs / 1000) : ''));
-    tr.append(el('td', '', e.date ? new Date(e.date).toLocaleDateString() : ''));
-    tb.append(tr);
+    const line = el('tr', ['gold', 'silver', 'bronze'][k] || '');
+    line.append(el('td', '', String(k + 1)), el('td', '', shownName(e.name)), el('td', 'num', e.score.toLocaleString(locale())));
+    line.append(el('td', '', tr(MODE_NAMES[e.mode] || e.mode || '')));
+    line.append(el('td', '', e.mode === 'championship' ? tr('{n} races', { n: e.races }) : tr(TRACKS[e.level - 1]?.name || '')));
+    line.append(el('td', '', e.position ? ordinal(e.position) : ''));
+    line.append(el('td', '', e.bestLapMs ? fmtTime(e.bestLapMs / 1000) : ''));
+    line.append(el('td', '', e.date ? new Date(e.date).toLocaleDateString(locale()) : ''));
+    tb.append(line);
   });
   void first;
 }
@@ -1052,7 +1080,7 @@ function renderSettings() {
   const ptabs = () => {
     const w = el('div', 'ptabs');
     for (let p = 0; p < 4; p++) {
-      const b = setC(el('button', 'chip' + (p === settingsPlayer ? ' on' : ''), `Player ${p + 1}`), s.players[p].color);
+      const b = setC(el('button', 'chip' + (p === settingsPlayer ? ' on' : ''), tr('Player {n}', { n: p + 1 })), s.players[p].color);
       b.type = 'button'; b.addEventListener('click', () => { audio.play('select'); settingsPlayer = p; renderSettings(); });
       w.append(b);
     }
@@ -1063,40 +1091,40 @@ function renderSettings() {
     body.append(ptabs());
     const p = settingsPlayer;
     const grid = el('div', 'key-grid');
-    grid.append(el('span'), el('h3', '', 'Key'), el('h3', '', 'Alternative'));
+    grid.append(el('span'), el('h3', '', tr('Key')), el('h3', '', tr('Alternative')));
     for (const a of S.ACTIONS) {
-      grid.append(el('span', 'lbl', a.label));
+      grid.append(el('span', 'lbl', tr(a.label)));
       for (let slot = 0; slot < 2; slot++) {
         const k = el('button', 'keycap', S.keyLabel(s.keys[p][a.id][slot])); k.type = 'button';
         k.addEventListener('click', () => {
-          k.textContent = 'press a key…'; k.classList.add('listening');
+          k.textContent = tr('press a key…'); k.classList.add('listening');
           input.capture = (code) => {
             k.classList.remove('listening');
             if (code === 'Backspace' || code === 'Delete') S.bindKey(p, a.id, slot, '');
             else if (code && code !== 'KeyP') S.bindKey(p, a.id, slot, code);
-            else if (code === 'KeyP') toast('P is the pause key.');
+            else if (code === 'KeyP') toast(tr('P is the pause key.'));
             audio.play('select'); renderSettings();
           };
         });
         grid.append(k);
       }
     }
-    const kr = row('Keys', 'Click a key, then press the new one (Esc cancels, Backspace clears). A key belongs to one player only.', grid); kr.classList.add('stack'); body.append(kr);
-    body.append(row('Reset keys', '', btn('Default keys for player ' + (p + 1), '', () => { S.resetKeys(p); renderSettings(); })));
+    const kr = row(tr('Keys'), tr('Click a key, then press the new one (Esc cancels, Backspace clears). A key belongs to one player only.'), grid); kr.classList.add('stack'); body.append(kr);
+    body.append(row(tr('Reset keys'), '', btn(tr('Default keys for player {n}', { n: p + 1 }), '', () => { S.resetKeys(p); renderSettings(); })));
     const padSel = el('select');
-    for (const [v, l] of [[-1, 'None'], [0, 'Gamepad 1'], [1, 'Gamepad 2'], [2, 'Gamepad 3'], [3, 'Gamepad 4']]) { const o = el('option', '', l); o.value = v; if (s.players[p].pad === v) o.selected = true; padSel.append(o); }
+    for (const [v, l] of [[-1, tr('None')], ...[0, 1, 2, 3].map((n) => [n, tr('Gamepad {n}', { n: n + 1 })])]) { const o = el('option', '', l); o.value = v; if (s.players[p].pad === v) o.selected = true; padSel.append(o); }
     padSel.addEventListener('change', () => { s.players[p].pad = +padSel.value; S.save(); });
-    const pads = input.pads().map((x) => `${x.index + 1}: ${x.id.slice(0, 32)}`).join(' · ') || 'none connected (press a button)';
-    body.append(row('Gamepad', `Right trigger or A: gas · left trigger or B: brake · X/RB: drift · Y/LB: nitro · Start: pause. Connected: ${pads}`, padSel));
-    body.append(row('Touch controls', 'On phones and tablets: steering on the left, pedals on the right', select('touch', [['auto', 'Automatic'], ['on', 'Always'], ['off', 'Off']], updateTouch)));
-    body.append(row('Automatic gas (touch)', 'The car accelerates unless you brake', toggle('autoAccel')));
-    body.append(row('Pause', '', el('span', 'hint', 'Esc, P or gamepad Start')));
+    const pads = input.pads().map((x) => `${x.index + 1}: ${x.id.slice(0, 32)}`).join(' · ') || tr('none connected (press a button)');
+    body.append(row(tr('Gamepad'), tr('Right trigger or A: gas · left trigger or B: brake · X/RB: drift · Y/LB: nitro · Start: pause. Connected: {pads}', { pads }), padSel));
+    body.append(row(tr('Touch controls'), tr('On phones and tablets: steering on the left, pedals on the right'), select('touch', [['auto', tr('Automatic')], ['on', tr('Always')], ['off', tr('Off')]], updateTouch)));
+    body.append(row(tr('Automatic gas (touch)'), tr('The car accelerates unless you brake'), toggle('autoAccel')));
+    body.append(row(tr('Pause'), '', el('span', 'hint', tr('Esc, P or gamepad Start'))));
   } else if (settingsTab === 'players') {
     body.append(ptabs());
     const p = settingsPlayer, P = s.players[p];
-    const name = el('input'); name.value = P.name; name.maxLength = 16;
-    name.addEventListener('change', () => { const v = name.value.trim(); if (NAME_RE.test(v)) { P.name = v; S.save(); } else name.value = P.name; });
-    body.append(row('Name', '1–16 letters, digits, spaces, . - _', name));
+    const name = el('input'); name.value = shownName(P.name); name.maxLength = 16;
+    name.addEventListener('change', () => { const v = name.value.trim(); if (NAME_RE.test(v)) { P.name = storedName(v); S.save(); } else name.value = shownName(P.name); });
+    body.append(row(tr('Name'), tr('1–16 letters, digits, spaces, . - _'), name));
     const pal = (key) => {
       const w = el('div', 'palette');
       for (const c of S.PALETTE) {
@@ -1107,47 +1135,47 @@ function renderSettings() {
       }
       return w;
     };
-    body.append(row('Body colour', '', pal('color')));
-    body.append(row('Stripe colour', '', pal('color2')));
+    body.append(row(tr('Body colour'), '', pal('color')));
+    body.append(row(tr('Stripe colour'), '', pal('color2')));
     const styles = el('div', 'palette');
     CAR_STYLES.forEach((nm, k) => {
       const b = el('button', 'chip' + (P.style === k ? ' on' : '')); b.type = 'button';
       const spr = carSprite(P.color, P.color2, k, 2);
       const c = document.createElement('canvas'); c.className = 'car-preview'; c.width = 120; c.height = 66;
       const g = c.getContext('2d'), bw = spr.body.width, bh = spr.body.height, kk = Math.min(110 / bw, 60 / bh); g.drawImage(spr.body, 60 - (bw * kk) / 2, 33 - (bh * kk) / 2, bw * kk, bh * kk);
-      b.append(c, el('div', '', nm));
+      b.append(c, el('div', '', tr(nm)));
       b.addEventListener('click', () => { audio.play('select'); P.style = k; S.save(); renderSettings(); });
       styles.append(b);
     });
-    body.append(row('Car', '', styles));
+    body.append(row(tr('Car'), '', styles));
   } else if (settingsTab === 'look') {
     const look = () => { applyTheme(state.race ? state.race.track.def.scenery : 'meadow'); };
     const redraw = () => { applyQuality(); resize(); if (state.race) renderer.setTrack(state.race.track, { light: cfg().lighting, weather: cfg().weather }); };
-    body.append(row('Theme', 'Menu colours. Automatic follows the scenery of the track.', select('theme', [['auto', 'Automatic'], ...Object.keys(THEMES).map((k) => [k, k[0].toUpperCase() + k.slice(1)])], look)));
-    body.append(row('Lighting', 'Time of day on every track', select('lighting', [['auto', 'Track default'], ['day', 'Day'], ['sunset', 'Sunset'], ['dusk', 'Dusk'], ['night', 'Night']], redraw)));
-    body.append(row('Camera', 'Follow the cars, or see the whole track', select('camera', [['follow', 'Follow'], ['overview', 'Whole track']])));
-    body.append(row('Quality', 'Automatic lowers the detail when the frame rate drops', select('quality', [['auto', 'Automatic'], ['high', 'High'], ['low', 'Low (faster)']], redraw)));
-    body.append(row('Weather', 'Rain, snow, leaves…', toggle('weather', redraw)));
-    body.append(row('Particles', 'Smoke, dust and splashes', toggle('particles')));
-    body.append(row('Screen shake', '', toggle('shake')));
-    body.append(row('Minimap', '', toggle('minimap')));
-    body.append(row('Player markers', 'Arrows over the human cars', select('markers', [['names', 'With names'], ['arrows', 'Arrows'], ['off', 'Off']])));
-    body.append(row('Reduced motion', 'Fewer animations and effects', toggle('reducedMotion', look)));
-    body.append(row('Frame rate', '', toggle('showFps', applyQuality)));
+    body.append(row(tr('Theme'), tr('Menu colours. Automatic follows the scenery of the track.'), select('theme', [['auto', tr('Automatic')], ...Object.keys(THEMES).map((k) => [k, tr(THEME_NAMES[k])])], look)));
+    body.append(row(tr('Lighting'), tr('Time of day on every track'), select('lighting', [['auto', tr('Track default')], ['day', tr('Day')], ['sunset', tr('Sunset')], ['dusk', tr('Dusk')], ['night', tr('Night')]], redraw)));
+    body.append(row(tr('Camera'), tr('Follow the cars, or see the whole track'), select('camera', [['follow', tr('Follow')], ['overview', tr('Whole track')]])));
+    body.append(row(tr('Quality'), tr('Automatic lowers the detail when the frame rate drops'), select('quality', [['auto', tr('Automatic')], ['high', tr('High')], ['low', tr('Low (faster)')]], redraw)));
+    body.append(row(tr('Weather'), tr('Rain, snow, leaves…'), toggle('weather', redraw)));
+    body.append(row(tr('Particles'), tr('Smoke, dust and splashes'), toggle('particles')));
+    body.append(row(tr('Screen shake'), '', toggle('shake')));
+    body.append(row(tr('Minimap'), '', toggle('minimap')));
+    body.append(row(tr('Player markers'), tr('Arrows over the human cars'), select('markers', [['names', tr('With names')], ['arrows', tr('Arrows')], ['off', tr('Off')]])));
+    body.append(row(tr('Reduced motion'), tr('Fewer animations and effects'), toggle('reducedMotion', look)));
+    body.append(row(tr('Frame rate'), '', toggle('showFps', applyQuality)));
   } else if (settingsTab === 'sound') {
-    body.append(row('Music', 'A tune for every track', toggle('music', sound)));
-    body.append(row('Music volume', '', slider('musicVolume', sound)));
-    body.append(row('Sound effects', '', toggle('sounds', sound)));
-    body.append(row('Effects volume', '', slider('soundVolume', sound)));
-    body.append(row('Engine sounds', '', toggle('engines', sound)));
+    body.append(row(tr('Music'), tr('A tune for every track'), toggle('music', sound)));
+    body.append(row(tr('Music volume'), '', slider('musicVolume', sound)));
+    body.append(row(tr('Sound effects'), '', toggle('sounds', sound)));
+    body.append(row(tr('Effects volume'), '', slider('soundVolume', sound)));
+    body.append(row(tr('Engine sounds'), '', toggle('engines', sound)));
   } else if (settingsTab === 'game') {
-    body.append(row('Difficulty', diff().blurb, select('difficulty', DIFFICULTIES.map((d) => [d.id, d.name]), renderSettings)));
-    body.append(row('Laps', '', select('laps', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n]))));
-    body.append(row('Cars on the grid', 'Computer drivers fill the grid', select('cars', [2, 3, 4, 5, 6, 7, 8].map((n) => [n, n]))));
-    body.append(row('Steering help', 'On Super Easy and Easy the car is nudged towards the road', select('assist', [['auto', 'By difficulty'], ['off', 'Off']])));
-    body.append(row('Catch-up', 'With several players: a car that drops off the screen is put back next to the leader', toggle('catchup')));
-    body.append(row('Progress', 'Unlocked tracks, cups and best laps', btn('Reset progress', 'danger', () => { if (confirm('Forget unlocked tracks, cups and best laps?')) { S.resetProgress(); thumbs.clear(); toast('Progress reset.'); } })));
-    body.append(row('Settings', 'Keys, players, look and sound', btn('Reset all settings', 'danger', () => { if (confirm('Reset all settings?')) { S.reset(); applyAll(); renderSettings(); toast('Settings reset.'); } })));
+    body.append(row(tr('Difficulty'), tr(diff().blurb), select('difficulty', DIFFICULTIES.map((d) => [d.id, tr(d.name)]), renderSettings)));
+    body.append(row(tr('Laps'), '', select('laps', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, n]))));
+    body.append(row(tr('Cars on the grid'), tr('Computer drivers fill the grid'), select('cars', [2, 3, 4, 5, 6, 7, 8].map((n) => [n, n]))));
+    body.append(row(tr('Steering help'), tr('On Super Easy and Easy the car is nudged towards the road'), select('assist', [['auto', tr('By difficulty')], ['off', tr('Off')]])));
+    body.append(row(tr('Catch-up'), tr('With several players: a car that drops off the screen is put back next to the leader'), toggle('catchup')));
+    body.append(row(tr('Progress'), tr('Unlocked tracks, cups and best laps'), btn(tr('Reset progress'), 'danger', () => { if (confirm(tr('Forget unlocked tracks, cups and best laps?'))) { S.resetProgress(); thumbs.clear(); toast(tr('Progress reset.')); } })));
+    body.append(row(tr('Settings'), tr('Keys, players, look and sound'), btn(tr('Reset all settings'), 'danger', () => { if (confirm(tr('Reset all settings?'))) { S.reset(); applyAll(); renderSettings(); toast(tr('Settings reset.')); } })));
   }
 }
 
@@ -1163,27 +1191,27 @@ function renderHelp() {
     return c;
   };
   for (let p = 0; p < 4; p++) {
-    cols.append(card(`Player ${p + 1}`, [
-      ['Drive', `${k(p, 'up')} ${k(p, 'left')} ${k(p, 'down')} ${k(p, 'right')}`],
-      ['Drift', k(p, 'drift')], ['Nitro', k(p, 'boost')],
+    cols.append(card(tr('Player {n}', { n: p + 1 }), [
+      [tr('Drive'), `${k(p, 'up')} ${k(p, 'left')} ${k(p, 'down')} ${k(p, 'right')}`],
+      [tr('Drift'), k(p, 'drift')], [tr('Nitro'), k(p, 'boost')],
     ]));
   }
   b.append(cols);
-  b.append(card('Racing', [
-    ['Drift', 'Hold the drift key in a corner: the tail slides out. Drifting fills your nitro bar and scores drift points.'],
-    ['Nitro', 'Each quarter of the bar is one boost. Boost pads on the road give a free one.'],
-    ['Hazards', 'Oil spins you, puddles and sand slow you down, ice has almost no grip. Fall into the water, lava or off a jump and you are put back on the road.'],
-    ['Jumps', 'Hit the ramps at full speed to clear the gap.'],
+  b.append(card(tr('Racing'), [
+    [tr('Drift'), tr('Hold the drift key in a corner: the tail slides out. Drifting fills your nitro bar and scores drift points.')],
+    [tr('Nitro'), tr('Each quarter of the bar is one boost. Boost pads on the road give a free one.')],
+    [tr('Hazards'), tr('Oil spins you, puddles and sand slow you down, ice has almost no grip. Fall into the water, lava or off a jump and you are put back on the road.')],
+    [tr('Jumps'), tr('Hit the ramps at full speed to clear the gap.')],
   ]));
-  b.append(card('Modes', [
-    ['Quick race', 'One race. Win to unlock the next track.'],
-    ['Championship', 'A cup of four races (or all twelve in the Grand Tour). Finish on the podium to open the next cup.'],
-    ['Time trial', 'Alone on the track against the clock.'],
-    ['Score', 'Finishing place, drift points and the fastest lap, multiplied by the difficulty (×0.5 on Super Easy to ×2 on Insane).'],
+  b.append(card(tr('Modes'), [
+    [tr('Quick race'), tr('One race. Win to unlock the next track.')],
+    [tr('Championship'), tr('A cup of four races (or all twelve in the Grand Tour). Finish on the podium to open the next cup.')],
+    [tr('Time trial'), tr('Alone on the track against the clock.')],
+    [tr('Score'), tr('Finishing place, drift points and the fastest lap, multiplied by the difficulty (×0.5 on Super Easy to ×2 on Insane).')],
   ]));
-  b.append(card('Gamepads and touch', [
-    ['Gamepad', 'Right trigger: gas · left trigger: brake · stick or d-pad: steer · X or RB: drift · Y or LB: nitro · Start: pause.'],
-    ['Touch', 'Left and right on the left side of the screen, pedals, drift and nitro on the right.'],
+  b.append(card(tr('Gamepads and touch'), [
+    [tr('Gamepad'), tr('Right trigger: gas · left trigger: brake · stick or d-pad: steer · X or RB: drift · Y or LB: nitro · Start: pause.')],
+    [tr('Touch'), tr('Left and right on the left side of the screen, pedals, drift and nitro on the right.')],
   ]));
 }
 
@@ -1306,7 +1334,7 @@ function wire() {
     if (document.hidden) { if (state.screen === 'race') pause(); music.stop(); audio.stopEngines(); }
     else if (cfg().music) music.play(state.screen === 'race' && state.race ? TRACKS[state.race.trackIndex].music : state.screen === 'results' ? 'results' : 'menu', state.screen === 'race' && state.race ? state.race.trackIndex + 7 : state.screen === 'results' ? 5 : 3);
   });
-  window.addEventListener('gamepadconnected', (e) => toast(`Gamepad ${e.gamepad.index + 1} connected`));
+  window.addEventListener('gamepadconnected', (e) => toast(tr('Gamepad {n} connected', { n: e.gamepad.index + 1 })));
   // the first touch or key wakes the audio (browsers need a gesture)
   const wake = () => { if (audio.unlock()) { audio.configure(cfg()); if (state.demo) music.play('menu', 3); } };
   window.addEventListener('pointerdown', wake);
@@ -1314,11 +1342,25 @@ function wire() {
   S.onChange(() => audio.configure(cfg()));
 }
 
+// relabel draws again what setLang() cannot translate by itself.
+function relabel() {
+  renderMenu();
+  renderPause();
+  if (state.screen === 'setup') renderSetup();
+  if (state.screen === 'scores') renderScores(scoresTab);
+  if (state.screen === 'settings') renderSettings();
+  if (state.screen === 'help') renderHelp();
+  if (state.screen === 'results') state.renderResults();
+}
+
 async function boot() {
+  setLang(pickLang(S.load({}).lang)); // before the page is filled in
   let srv = {};
   try { srv = await api.config(); server.online = true; } catch { server.online = false; }
   Object.assign(server, srv || {});
   S.load(srv);
+  mountFlags((code) => S.set({ lang: code }));
+  onLang(relabel);
   if (params.get('unlock') === 'all') server.unlockAll = true;
   state.touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
   if (state.touch) document.body.classList.add('touch');

@@ -2,8 +2,11 @@
 // player (place, lap, times, nitro), the running order, the minimap, the
 // start lights and the big messages.
 import { rrect } from './sprites.js';
+import { lang, t as tr } from './i18n.js';
+import { shownName } from './settings.js';
 
 export function ordinal(n) {
+  if (lang() === 'sv') return n + (n % 10 >= 1 && n % 10 <= 2 && n % 100 !== 11 && n % 100 !== 12 ? ':a' : ':e');
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
@@ -72,6 +75,7 @@ export class Hud {
     const x = cx ? W - pw - m : m;
     let y = cy ? H - ph - m - (opts.safeBottom || 0) : m + (opts.safeTop || 0);
     if (cy && opts.touch) y -= 150 * k;
+    if (cx && !cy && opts.flags) y += 38; // below the language flags
     g.fillStyle = 'rgba(8,12,26,0.55)'; rrect(g, x, y, pw, ph, 14 * k); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.stroke();
     g.fillStyle = c.color; rrect(g, x, y, 6 * k, ph, 3 * k); g.fill();
@@ -86,17 +90,17 @@ export class Hud {
     this.textShadow(g, ordinal(place).replace(/^\d+/, '') + '/' + race.cars.length, px + pwid + 3 * k, y + 24 * k, 'rgba(255,255,255,0.8)');
     // name
     g.font = `600 ${12 * k}px Inter, sans-serif`; g.textAlign = 'right';
-    this.textShadow(g, c.name, x + pw - 10 * k, y + 16 * k, c.color);
+    this.textShadow(g, shownName(c.name), x + pw - 10 * k, y + 16 * k, c.color);
     // lap
     g.font = `700 ${15 * k}px Orbitron, sans-serif`;
     const lap = Math.min(race.laps, c.lap + 1);
-    this.textShadow(g, c.finished ? 'FINISHED' : `LAP ${lap}/${race.laps}`, x + pw - 10 * k, y + 38 * k, '#fff');
+    this.textShadow(g, c.finished ? tr('FINISHED') : tr('LAP {n}/{laps}', { n: lap, laps: race.laps }), x + pw - 10 * k, y + 38 * k, '#fff');
     // times
     g.font = `500 ${12 * k}px Orbitron, sans-serif`; g.textAlign = 'left';
     const cur = c.started && !c.finished ? race.time - c.lapStart : 0;
     this.textShadow(g, fmtTime(cur), px, y + 62 * k, 'rgba(255,255,255,0.9)');
     g.textAlign = 'right';
-    this.textShadow(g, 'BEST ' + fmtTime(c.best), x + pw - 10 * k, y + 62 * k, '#9be7ff');
+    this.textShadow(g, tr('BEST {time}', { time: fmtTime(c.best) }), x + pw - 10 * k, y + 62 * k, '#9be7ff');
     // nitro: four cells
     const bx = px, by = y + 78 * k, bw = pw - 26 * k, bh = 12 * k;
     g.fillStyle = 'rgba(255,255,255,0.12)'; rrect(g, bx, by, bw, bh, 6 * k); g.fill();
@@ -109,11 +113,11 @@ export class Hud {
     g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2 * k;
     for (let q = 1; q < 4; q++) { g.beginPath(); g.moveTo(bx + (bw * q) / 4, by); g.lineTo(bx + (bw * q) / 4, by + bh); g.stroke(); }
     g.font = `700 ${9 * k}px Orbitron, sans-serif`; g.textAlign = 'left'; g.fillStyle = '#fff';
-    g.fillText('NITRO', bx + 6 * k, by + bh / 2 + 0.5);
+    g.fillText(tr('NITRO'), bx + 6 * k, by + bh / 2 + 0.5);
     // wrong way
     if (c.wrongT > 1 && Math.floor(this.flash * 3) % 2 === 0) {
       g.font = `900 ${18 * k}px Orbitron, sans-serif`; g.textAlign = 'center';
-      g.fillStyle = '#ff4f4f'; g.fillText('WRONG WAY!', x + pw / 2, y + ph + 16 * k * (cy ? -1 : 1) - (cy ? ph + 6 * k : 0));
+      g.fillStyle = '#ff4f4f'; g.fillText(tr('WRONG WAY!'), x + pw / 2, y + ph + 16 * k * (cy ? -1 : 1) - (cy ? ph + 6 * k : 0));
     }
     void n;
   }
@@ -126,7 +130,7 @@ export class Hud {
       g.fillStyle = c.human ? 'rgba(255,255,255,0.22)' : 'rgba(8,12,26,0.45)';
       rrect(g, x, y, 128 * k, 18 * k, 9 * k); g.fill();
       g.fillStyle = c.color; g.beginPath(); g.arc(x + 10 * k, y + 9 * k, 5 * k, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.fillText(`${i + 1}  ${c.name}`, x + 20 * k, y + 9.5 * k);
+      g.fillStyle = '#fff'; g.fillText(`${i + 1}  ${shownName(c.name)}`, x + 20 * k, y + 9.5 * k);
     });
   }
 
@@ -169,8 +173,8 @@ export class Hud {
     }
     if (race.state === 'racing') {
       g.font = `900 ${64 * k}px Orbitron, sans-serif`; g.textAlign = 'center';
-      g.lineWidth = 10 * k; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.strokeText('GO!', W / 2, y + h + 50 * k);
-      g.fillStyle = '#3bff6a'; g.fillText('GO!', W / 2, y + h + 50 * k);
+      g.lineWidth = 10 * k; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.strokeText(tr('GO!'), W / 2, y + h + 50 * k);
+      g.fillStyle = '#3bff6a'; g.fillText(tr('GO!'), W / 2, y + h + 50 * k);
     }
     g.globalAlpha = 1;
   }
