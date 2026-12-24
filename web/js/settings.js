@@ -1,14 +1,16 @@
 // Player settings and progress, kept in localStorage.
+import { N_, t } from './i18n.js';
+
 const KEY = 'minimotors.settings.v1';
 const PROGRESS = 'minimotors.progress.v1';
 
 export const ACTIONS = [
-  { id: 'up', label: 'Accelerate' },
-  { id: 'down', label: 'Brake / reverse' },
-  { id: 'left', label: 'Steer left' },
-  { id: 'right', label: 'Steer right' },
-  { id: 'drift', label: 'Handbrake / drift' },
-  { id: 'boost', label: 'Nitro' },
+  { id: 'up', label: N_('Accelerate') },
+  { id: 'down', label: N_('Brake / reverse') },
+  { id: 'left', label: N_('Steer left') },
+  { id: 'right', label: N_('Steer right') },
+  { id: 'drift', label: N_('Handbrake / drift') },
+  { id: 'boost', label: N_('Nitro') },
 ];
 
 // Four players on one keyboard. Every action has two slots.
@@ -57,6 +59,7 @@ export function defaults(server = {}) {
     lastTrack: 0,
     lastMode: 'race',
     lastCup: 0,
+    lang: '', // en | sv | '' = as the browser
   };
 }
 
@@ -99,7 +102,7 @@ export function save() {
 }
 
 export function reset() {
-  current = defaults(server);
+  current = { ...defaults(server), lang: current.lang };
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
   for (const fn of listeners) fn(current);
 }
@@ -115,6 +118,18 @@ export function bindKey(p, action, slot, code) {
   save();
 }
 
+// Players start out as "Player 1" and so on. That is the name that is
+// stored; it is shown in the player's language.
+export function shownName(name) {
+  const m = /^Player ([1-4])$/.exec(name);
+  return m ? t('Player {n}', { n: m[1] }) : name;
+}
+
+export function storedName(name) {
+  for (const n of [1, 2, 3, 4]) if (name === t('Player {n}', { n })) return `Player ${n}`;
+  return name;
+}
+
 export function resetKeys(p) {
   current.keys[p] = structuredClone(DEFAULT_KEYS[p]);
   save();
@@ -123,7 +138,7 @@ export function resetKeys(p) {
 export function keyLabel(code) {
   if (!code) return '—';
   const names = {
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Escape: 'Esc', Enter: 'Enter',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: t('Space'), Escape: 'Esc', Enter: 'Enter',
     ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', AltRight: 'R-Alt',
     Backspace: 'Bksp', Tab: 'Tab', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
     Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', NumpadEnter: 'Num Enter',

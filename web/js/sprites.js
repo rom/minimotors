@@ -1,6 +1,7 @@
 // Everything drawn once and reused: ground and road textures, the
 // scenery painters and the car sprites. All art is drawn in code.
 import { rng } from './rng.js';
+import { N_ } from './i18n.js';
 
 export function canvas(w, h) {
   const c = typeof OffscreenCanvas !== 'undefined' && !globalThis.document
@@ -673,7 +674,7 @@ export function paintDecor(g, d, sc) {
 
 // --- cars ------------------------------------------------------------------------
 
-export const CAR_STYLES = ['GT', 'Formula', 'Buggy', 'Muscle'];
+export const CAR_STYLES = ['GT', N_('Formula'), N_('Buggy'), N_('Muscle')];
 
 // carSprite draws a car facing east at `scale` pixels per world unit. The
 // front wheels are left out: they are drawn every frame, steered.
